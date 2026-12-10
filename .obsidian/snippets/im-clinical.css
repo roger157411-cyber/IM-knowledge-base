@@ -1,0 +1,55 @@
+/* IM Knowledge Base - Clinical & Board Study Custom Styling */
+
+/* Custom callout for Board Exam Traps */
+.callout[data-callout="board-trap"] {
+  --callout-color: 220, 38, 38;
+  --callout-icon: lucide-alert-triangle;
+}
+
+/* Custom callout for On-Call Immediate Action */
+.callout[data-callout="on-call"] {
+  --callout-color: 234, 88, 12;
+  --callout-icon: lucide-zap;
+}
+
+/* Custom callout for Charting A&P Snippet */
+.callout[data-callout="chart-ap"] {
+  --callout-color: 13, 148, 136;
+  --callout-icon: lucide-clipboard-list;
+}
+
+/* Cleaner clinical tables */
+.markdown-preview-view table,
+.markdown-rendered table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+
+.markdown-preview-view th,
+.markdown-rendered th {
+  font-weight: 600;
+  text-align: left;
+  background-color: var(--background-secondary);
+}
+
+.markdown-preview-view td,
+.markdown-preview-view th,
+.markdown-rendered td,
+.markdown-rendered th {
+  padding: 6px 10px;
+  border: 1px solid var(--background-modifier-border);
+}
+
+/* Highlight board exam tags nicely */
+a.tag[href="#board/high-yield"] {
+  background-color: rgba(220, 38, 38, 0.15);
+  color: #dc2626;
+  font-weight: 600;
+}
+
+a.tag[href="#on-call"] {
+  background-color: rgba(234, 88, 12, 0.15);
+  color: #ea580c;
+  font-weight: 600;
+}

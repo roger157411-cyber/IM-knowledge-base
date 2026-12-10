@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>內科離線臨床計算機 | IM Clinical Calculator</title>
+  <style>
+    :root {
+      --bg: #f4f7f9;
+      --surface: #ffffff;
+      --border: #dce3ea;
+      --text: #16232e;
+      --muted: #5a6c7d;
+      --primary: #0f766e;
+      --primary-soft: #e6f4f1;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --ok: #15803d;
+      --ok-soft: #f0fdf4;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #0f766e, #115e59);
+      color: #fff;
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; font-weight: 700; }
+    header p { margin: 2px 0 0; font-size: 0.85rem; opacity: 0.9; }
+    .badge {
+      background: rgba(255,255,255,0.18);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .container { max-width: 1120px; margin: 20px auto 48px; padding: 0 16px; }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 9px 15px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card h2 {
+      margin: 0 0 4px;
+      font-size: 1.05rem;
+      color: var(--primary);
+    }
+    .card .sub {
+      margin: 0 0 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+    .field label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+    .field input, .field select {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: #fff;
+    }
+    .field input:focus, .field select:focus {
+      outline: 2px solid rgba(15, 118, 110, 0.25);
+      border-color: var(--primary);
+    }
+    .check-list { display: flex; flex-direction: column; gap: 8px; }
+    .check-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .check-item:hover { background: #f8fafc; }
+    .check-item input { transform: scale(1.15); accent-color: var(--primary); }
+    .pts { font-weight: 700; color: var(--primary); font-size: 0.82rem; white-space: nowrap; }
+    .result-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      border-left: 4px solid var(--primary);
+      font-size: 0.92rem;
+    }
+    .result-box.warn { background: var(--warn-soft); border-left-color: var(--warn); }
+    .result-box.danger { background: var(--danger-soft); border-left-color: var(--danger); }
+    .result-box.ok { background: var(--ok-soft); border-left-color: var(--ok); }
+    .result-title { font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
+    .kv { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed rgba(0,0,0,0.08); }
+    .kv:last-child { border-bottom: none; }
+    footer {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>🏥 內科離線臨床計算機 (IM Clinical Calculator)</h1>
+      <p>配合 Obsidian 內科知識庫使用 — 完全離線運作，即時自動計算與內專判讀</p>
+    </div>
+    <span class="badge">Offline Ready · Zero Dependencies</span>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('abg', this)">1. ABG 酸鹼分析</button>
+      <button class="tab-btn" onclick="switchTab('electrolytes', this)">2. 血鈉/血鈣/滲透壓</button>
+      <button class="tab-btn" onclick="switchTab('renal', this)">3. CrCl / FENa / FEUrea</button>
+      <button class="tab-btn" onclick="switchTab('scores', this)">4. CURB-65 / CHA2DS2-VASc</button>
+      <button class="tab-btn" onclick="switchTab('liver', this)">5. Child-Pugh / MELD-Na</button>
+    </div>
+
+    <!-- TAB 1: ABG -->
+    <section id="abg" class="panel active">
+      <div class="grid">
+        <div class="card">
+          <h2>ABG 與陰離子間隙五步分析</h2>
+          <p class="sub">自動計算 Winter's formula、白蛋白校正 AG 與 Delta-Delta Ratio</p>
+          <div class="field-grid">
+            <div class="field"><label>pH (7.35–7.45)</label><input id="abg_ph" type="number" step="0.01" value="7.22" oninput="calcABG()" /></div>
+            <div class="field"><label>PaCO2 (mmHg)</label><input id="abg_pco2" type="number" step="0.1" value="24" oninput="calcABG()" /></div>
+            <div class="field"><label>HCO3⁻ (mEq/L)</label><input id="abg_hco3" type="number" step="0.1" value="10" oninput="calcABG()" /></div>
+            <div class="field"><label>Na⁺ (mEq/L)</label><input id="abg_na" type="number" step="0.1" value="138" oninput="calcABG()" /></div>
+            <div class="field"><label>Cl⁻ (mEq/L)</label><input id="abg_cl" type="number" step="0.1" value="102" oninput="calcABG()" /></div>
+            <div class="field"><label>Albumin (g/dL)</label><input id="abg_alb" type="number" step="0.1" value="3.0" oninput="calcABG()" /></div>
+          </div>
+          <div id="abg_res" class="result-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ELECTROLYTES & OSM -->
+    <section id="electrolytes" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h2>高血糖血鈉校正 (Corrected Na)</h2>
+          <p class="sub">Katz (0.016) 與 Hillier (血糖 &gt; 400 用 0.024) 同步對照</p>
+          <div class="field-grid">
+            <div class="field"><label>Measured Na (mEq/L)</label><input id="cna_na" type="number" step="0.1" value="128" oninput="calcNa()" /></div>
+            <div class="field"><label>Glucose (mg/dL)</label><input id="cna_glu" type="number" step="1" value="550" oninput="calcNa()" /></div>
+          </div>
+          <div id="cna_res" class="result-box"></div>
+        </div>
+
+        <div class="card">
+          <h2>低白蛋白血鈣校正 (Corrected Ca)</h2>
+          <p class="sub">Corrected Ca = Measured Ca + 0.8 × (4.0 − Albumin)</p>
+          <div class="field-grid">
+            <div class="field"><label>Measured Ca (mg/dL)</label><input id="cca_ca" type="number" step="0.1" value="7.8" oninput="calcCa()" /></div>
+            <div class="field"><label>Albumin (g/dL)</label><input id="cca_alb" type="number" step="0.1" value="2.5" oninput="calcCa()" /></div>
+          </div>
+          <div id="cca_res" class="result-box"></div>
+        </div>
+
+        <div class="card">
+          <h2>滲透壓與 Osmolar Gap</h2>
+          <p class="sub">Calc Posm = 2×Na + Glu/18 + BUN/2.8（懷疑有毒醇類中毒必算）</p>
+          <div class="field-grid">
+            <div class="field"><label>Na⁺ (mEq/L)</label><input id="osm_na" type="number" step="0.1" value="140" oninput="calcOsm()" /></div>
+            <div class="field"><label>Glucose (mg/dL)</label><input id="osm_glu" type="number" step="1" value="108" oninput="calcOsm()" /></div>
+            <div class="field"><label>BUN (mg/dL)</label><input id="osm_bun" type="number" step="0.1" value="14" oninput="calcOsm()" /></div>
+            <div class="field"><label>Measured Posm (選填)</label><input id="osm_meas" type="number" step="1" value="312" oninput="calcOsm()" /></div>
+          </div>
+          <div id="osm_res" class="result-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: RENAL -->
+    <section id="renal" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h2>Cockcroft-Gault CrCl (藥物劑量調整)</h2>
+          <p class="sub">NOAC 與多數抗生素腎功能調整均以 CrCl 為基準</p>
+          <div class="field-grid">
+            <div class="field"><label>年齡 (歲)</label><input id="cg_age" type="number" value="72" oninput="calcCG()" /></div>
+            <div class="field"><label>性別</label><select id="cg_sex" onchange="calcCG()"><option value="M">男性</option><option value="F">女性 (×0.85)</option></select></div>
+            <div class="field"><label>體重 (kg)</label><input id="cg_wt" type="number" step="0.5" value="62" oninput="calcCG()" /></div>
+            <div class="field"><label>Serum Cr (mg/dL)</label><input id="cg_cr" type="number" step="0.01" value="1.6" oninput="calcCG()" /></div>
+          </div>
+          <div id="cg_res" class="result-box"></div>
+        </div>
+
+        <div class="card">
+          <h2>FENa 與 FEUrea (AKI 鑑別)</h2>
+          <p class="sub">使用利尿劑時 FENa 會假性升高，請改判讀 FEUrea</p>
+          <div class="field-grid">
+            <div class="field"><label>Serum Na (mEq/L)</label><input id="fe_pna" type="number" value="138" oninput="calcFE()" /></div>
+            <div class="field"><label>Urine Na (mEq/L)</label><input id="fe_una" type="number" value="18" oninput="calcFE()" /></div>
+            <div class="field"><label>Serum Cr (mg/dL)</label><input id="fe_pcr" type="number" step="0.01" value="2.4" oninput="calcFE()" /></div>
+            <div class="field"><label>Urine Cr (mg/dL)</label><input id="fe_ucr" type="number" step="1" value="95" oninput="calcFE()" /></div>
+            <div class="field"><label>Serum BUN (選填)</label><input id="fe_pbun" type="number" value="48" oninput="calcFE()" /></div>
+            <div class="field"><label>Urine Urea/BUN (選填)</label><input id="fe_ubun" type="number" value="520" oninput="calcFE()" /></div>
+          </div>
+          <div id="fe_res" class="result-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CURB-65 & CHA2DS2-VASc -->
+    <section id="scores" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h2>CURB-65 (社區型肺炎 CAP 嚴重度)</h2>
+          <p class="sub">快速決定門診、一般病房或 ICU 評估</p>
+          <div class="check-list">
+            <label class="check-item"><span><input type="checkbox" class="curb" onchange="calcCURB()" /> <b>C</b>onfusion (新發生意識混亂)</span><span class="pts">+1</span></label>
+            <label class="check-item"><span><input type="checkbox" class="curb" onchange="calcCURB()" /> <b>U</b>rea / BUN &gt; 19–20 mg/dL (7 mmol/L)</span><span class="pts">+1</span></label>
+            <label class="check-item"><span><input type="checkbox" class="curb" onchange="calcCURB()" /> <b>R</b>espiratory rate ≥ 30 /min</span><span class="pts">+1</span></label>
+            <label class="check-item"><span><input type="checkbox" class="curb" onchange="calcCURB()" /> <b>B</b>P &lt; 90/60 mmHg (SBP &lt; 90 或 DBP ≤ 60)</span><span class="pts">+1</span></label>
+            <label class="check-item"><span><input type="checkbox" class="curb" onchange="calcCURB()" /> Age ≥ <b>65</b> 歲</span><span class="pts">+1</span></label>
+          </div>
+          <div id="curb_res" class="result-box"></div>
+        </div>
+
+        <div class="card">
+          <h2>CHA2DS2-VASc &amp; ESC 2024 CHA2DS2-VA</h2>
+          <p class="sub">同步對照 ACC/AHA 2023 (含性別) 與 ESC 2024 (去性別) 抗凝建議</p>
+          <div class="check-list">
+            <label class="check-item"><span><input type="checkbox" class="chads" data-pts="1" onchange="calcCHADS()" /> <b>C</b>HF / LV dysfunction</span><span class="pts">+1</span></label>
+            <label class="check-item"><span><input type="checkbox" class="chads" data-pts="1" onchange="calcCHADS()" /> <b>H</b>ypertension</span><span class="pts">+1</span></label>
+            <label class="check-item"><span><input type="checkbox" id="chads_age75" class="chads" data-pts="2" onchange="toggleAge('75');calcCHADS()" /> <b>A2</b>ge ≥ 75 歲</span><span class="pts">+2</span></label>
+            <label class="check-item"><span><input type="checkbox" id="chads_age65" class="chads" data-pts="1" onchange="toggleAge('65');calcCHADS()" /> <b>A</b>ge 65–74 歲</span><span class="pts">+1</span></label>
+            <label class="check-item"><span><input type="checkbox" class="chads" data-pts="1" onchange="calcCHADS()" /> <b>D</b>iabetes mellitus</span><span class="pts">+1</span></label>
+            <label class="check-item"><span><input type="checkbox" class="chads" data-pts="2" onchange="calcCHADS()" /> <b>S2</b>troke / TIA / Thromboembolism</span><span class="pts">+2</span></label>
+            <label class="check-item"><span><input type="checkbox" class="chads" data-pts="1" onchange="calcCHADS()" /> <b>V</b>ascular disease (MI, PAD, aortic plaque)</span><span class="pts">+1</span></label>
+            <label class="check-item"><span><input type="checkbox" id="chads_fem" onchange="calcCHADS()" /> <b>Sc</b> Female sex (僅計入 VASc，ESC 2024 VA 不計)</span><span class="pts">+1</span></label>
+          </div>
+          <div id="chads_res" class="result-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: LIVER -->
+    <section id="liver" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h2>Child-Pugh Score (肝硬化分級)</h2>
+          <p class="sub">口訣 ABCDE：Albumin, Bilirubin, Coagulopathy, Distension, Encephalopathy</p>
+          <div class="field"><label>Albumin (g/dL)</label>
+            <select id="cp_alb" onchange="calcCP()"><option value="1">&gt; 3.5 (+1)</option><option value="2">2.8 – 3.5 (+2)</option><option value="3">&lt; 2.8 (+3)</option></select>
+          </div>
+          <div class="field"><label>Total Bilirubin (mg/dL)</label>
+            <select id="cp_bil" onchange="calcCP()"><option value="1">&lt; 2.0 (+1)</option><option value="2">2.0 – 3.0 (+2)</option><option value="3">&gt; 3.0 (+3)</option></select>
+          </div>
+          <div class="field"><label>INR</label>
+            <select id="cp_inr" onchange="calcCP()"><option value="1">&lt; 1.7 (+1)</option><option value="2">1.7 – 2.2 (+2)</option><option value="3">&gt; 2.2 (+3)</option></select>
+          </div>
+          <div class="field"><label>Ascites (腹水)</label>
+            <select id="cp_asc" onchange="calcCP()"><option value="1">None (+1)</option><option value="2">Mild / 利尿劑可控制 (+2)</option><option value="3">Moderate–Severe / 頑固性 (+3)</option></select>
+          </div>
+          <div class="field"><label>Encephalopathy (肝性腦病變)</label>
+            <select id="cp_enc" onchange="calcCP()"><option value="1">None (+1)</option><option value="2">Grade 1–2 (+2)</option><option value="3">Grade 3–4 (+3)</option></select>
+          </div>
+          <div id="cp_res" class="result-box"></div>
+        </div>
+
+        <div class="card">
+          <h2>MELD-Na Score (UNOS 標準)</h2>
+          <p class="sub">評估肝硬化 90 天預後與肝臟移植轉介門檻 (≥ 15)</p>
+          <div class="field-grid">
+            <div class="field"><label>Creatinine (mg/dL)</label><input id="m_cr" type="number" step="0.01" value="1.5" oninput="calcMELD()" /></div>
+            <div class="field"><label>Total Bilirubin (mg/dL)</label><input id="m_bil" type="number" step="0.1" value="3.2" oninput="calcMELD()" /></div>
+            <div class="field"><label>INR</label><input id="m_inr" type="number" step="0.01" value="1.8" oninput="calcMELD()" /></div>
+            <div class="field"><label>Serum Na (mEq/L)</label><input id="m_na" type="number" step="1" value="130" oninput="calcMELD()" /></div>
+          </div>
+          <label class="check-item" style="margin-top:4px;">
+            <span><input type="checkbox" id="m_hd" onchange="calcMELD()" /> 過去一週透析 ≥ 2 次或 24h CVVH (Cr 自動以 4.0 計)</span>
+          </label>
+          <div id="meld_res" class="result-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      ⚠️ 僅供醫學教育、內專複習與臨床輔助估算之用；實際處置與處方請務必依病人整體臨床狀況與最新官方指引核對。
+    </footer>
+  </div>
+
+  <script>
+    function switchTab(id, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function num(id) { return parseFloat(document.getElementById(id).value); }
+
+    function calcABG() {
+      const ph = num('abg_ph'), pco2 = num('abg_pco2'), hco3 = num('abg_hco3');
+      const na = num('abg_na'), cl = num('abg_cl'), alb = num('abg_alb');
+      const box = document.getElementById('abg_res');
+      if ([ph, pco2, hco3, na, cl, alb].some(isNaN)) { box.innerHTML = '請輸入完整數值'; return; }
+
+      const ag = na - (cl + hco3);
+      const cag = ag + 2.5 * (4.0 - alb);
+      let primary = 'pH 正常範圍（注意是否有隱藏混合型異常）';
+      let compNote = '';
+
+      if (ph < 7.35) {
+        if (hco3 < 22 && pco2 <= 45) {
+          primary = '原發性代謝性酸中毒 (Metabolic Acidosis)';
+          const exp = 1.5 * hco3 + 8;
+          const lo = (exp - 2).toFixed(1), hi = (exp + 2).toFixed(1);
+          if (pco2 < exp - 2) compNote = `Winter's 預期 PaCO2 = ${lo}–${hi} → 實測更低，合併<b>呼吸性鹼中毒</b>`;
+          else if (pco2 > exp + 2) compNote = `Winter's 預期 PaCO2 = ${lo}–${hi} → 實測偏高，合併<b>呼吸性酸中毒</b>`;
+          else compNote = `Winter's 預期 PaCO2 = ${lo}–${hi} → 呼吸代償適當`;
+        } else if (pco2 > 45 && hco3 >= 22) {
+          primary = '原發性呼吸性酸中毒 (Respiratory Acidosis)';
+          const dP = (pco2 - 40) / 10;
+          compNote = `預期 HCO3：急性約 ${(24 + dP * 1).toFixed(1)}；慢性約 ${(24 + dP * 3.5).toFixed(1)}–${(24 + dP * 4).toFixed(1)} mEq/L`;
+        } else {
+          primary = '混合型酸中毒（代謝性＋呼吸性酸中毒）';
+        }
+      } else if (ph > 7.45) {
+        if (hco3 > 26 && pco2 >= 35) {
+          primary = '原發性代謝性鹼中毒 (Metabolic Alkalosis)';
+          const exp = 0.7 * (hco3 - 24) + 40;
+          compNote = `預期 PaCO2 ≈ ${(exp - 2).toFixed(1)}–${(exp + 2).toFixed(1)} mmHg`;
+        } else if (pco2 < 35 && hco3 <= 26) {
+          primary = '原發性呼吸性鹼中毒 (Respiratory Alkalosis)';
+          const dP = (40 - pco2) / 10;
+          compNote = `預期 HCO3：急性約 ${(24 - dP * 2).toFixed(1)}；慢性約 ${(24 - dP * 4).toFixed(1)}–${(24 - dP * 5).toFixed(1)} mEq/L`;
+        } else {
+          primary = '混合型鹼中毒（代謝性＋呼吸性鹼中毒）';
+        }
+      }
+
+      let deltaStr = '不適用（非高陰離子間隙）';
+      if (cag > 12) {
+        const dHco3 = 24 - hco3;
+        if (dHco3 > 0) {
+          const dr = (cag - 12) / dHco3;
+          let interp = '';
+          if (dr < 0.4) interp = '純 NAGMA 為主';
+          else if (dr < 0.8) interp = '混合 HAGMA + NAGMA';
+          else if (dr <= 2.0) interp = '純 HAGMA (GOLD MARK)';
+          else interp = 'HAGMA + 代謝性鹼中毒（或慢性呼吸性酸中毒）';
+          deltaStr = `${dr.toFixed(2)} → <b>${interp}</b>`;
+        } else {
+          deltaStr = 'HCO3 ≥ 24 且校正 AG > 12 → 高度懷疑 <b>HAGMA + 代謝性鹼中毒</b>';
+        }
+      }
+
+      box.className = 'result-box ' + (cag > 14 || ph < 7.25 || ph > 7.55 ? 'danger' : 'ok');
+      box.innerHTML = `
+        <div class="result-title">${primary}</div>
+        <div class="kv"><span>Measured AG / <b>Corrected AG</b></span><span>${ag.toFixed(1)} / <b>${cag.toFixed(1)}</b> mEq/L ${cag > 12 ? '(HAGMA!)' : '(正常)'}</span></div>
+        ${compNote ? `<div class="kv"><span>代償分析</span><span>${compNote}</span></div>` : ''}
+        <div class="kv"><span>Delta-Delta Ratio</span><span>${deltaStr}</span></div>
+      `;
+    }
+
+    function calcNa() {
+      const na = num('cna_na'), glu = num('cna_glu');
+      const box = document.getElementById('cna_res');
+      if (isNaN(na) || isNaN(glu)) return;
+      const katz = na + 0.016 * (glu - 100);
+      const hillier = na + 0.024 * (glu - 100);
+      box.innerHTML = `
+        <div class="result-title">校正血鈉：${katz.toFixed(1)} mEq/L (Katz)</div>
+        <div class="kv"><span>Katz 公式 (+1.6 / 每升 100 血糖)</span><b>${katz.toFixed(1)} mEq/L</b></div>
+        <div class="kv"><span>Hillier 公式 (血糖 &gt; 400 時 +2.4)</span><b>${hillier.toFixed(1)} mEq/L</b></div>
+        <div style="margin-top:6px;font-size:0.84rem;">${katz >= 135 ? '✅ 校正血鈉正常/偏高：DKA 補液第 2 小時起可轉 0.45% NaCl。' : '⚠️ 校正後仍為低血鈉：DKA 補液建議續用 0.9% NaCl。'}</div>
+      `;
+    }
+
+    function calcCa() {
+      const ca = num('cca_ca'), alb = num('cca_alb');
+      const box = document.getElementById('cca_res');
+      if (isNaN(ca) || isNaN(alb)) return;
+      const cca = ca + 0.8 * (4.0 - alb);
+      let status = cca < 8.5 ? '低血鈣 (< 8.5)' : (cca > 10.5 ? '高血鈣 (> 10.5)' : '正常範圍 (8.5–10.5)');
+      box.className = 'result-box ' + (cca < 8.5 || cca > 10.5 ? 'warn' : 'ok');
+      box.innerHTML = `
+        <div class="result-title">Corrected Ca = ${cca.toFixed(2)} mg/dL</div>
+        <div>判讀：<b>${status}</b>（重症或酸鹼異常時仍建議直接驗 Ionized Ca）</div>
+      `;
+    }
+
+    function calcOsm() {
+      const na = num('osm_na'), glu = num('osm_glu'), bun = num('osm_bun'), meas = num('osm_meas');
+      const box = document.getElementById('osm_res');
+      if (isNaN(na) || isNaN(glu) || isNaN(bun)) return;
+      const calc = 2 * na + glu / 18 + bun / 2.8;
+      const eff = 2 * na + glu / 18;
+      let gapHtml = '';
+      let cls = 'result-box';
+      if (!isNaN(meas)) {
+        const gap = meas - calc;
+        cls = 'result-box ' + (gap > 10 ? 'danger' : 'ok');
+        gapHtml = `<div class="kv"><span>Osmolar Gap (實測 − 計算)</span><b>${gap.toFixed(1)} mOsm/kg ${gap > 10 ? '⚠️ 偏高 (懷疑醇類中毒/Mannitol!)' : '(正常 ≤ 10)'}</b></div>`;
+      }
+      box.className = cls;
+      box.innerHTML = `
+        <div class="result-title">Calculated Posm = ${calc.toFixed(1)} mOsm/kg</div>
+        <div class="kv"><span>有效滲透壓 (2Na + Glu/18，HHS 切點 &gt;300)</span><b>${eff.toFixed(1)} mOsm/kg</b></div>
+        ${gapHtml}
+      `;
+    }
+
+    function calcCG() {
+      const age = num('cg_age'), wt = num('cg_wt'), cr = num('cg_cr');
+      const sex = document.getElementById('cg_sex').value;
+      const box = document.getElementById('cg_res');
+      if (isNaN(age) || isNaN(wt) || isNaN(cr) || cr <= 0) return;
+      let crcl = ((140 - age) * wt) / (72 * cr);
+      if (sex === 'F') crcl *= 0.85;
+      let note = '';
+      if (crcl < 15) note = 'CrCl < 15：多數 NOAC 禁用/須謹慎評估，Cefepime/Meropenem 必須大幅減量。';
+      else if (crcl < 30) note = 'CrCl 15–29：Dabigatran 禁用(歐/台)；Rivaroxaban/Edoxaban 須減量；Metformin 禁用！';
+      else if (crcl < 50) note = 'CrCl 30–49：Rivaroxaban 減為 15mg QD、Edoxaban 減為 30mg QD；注意調整抗生素頻率。';
+      else if (crcl > 95) note = 'CrCl > 95：注意 Edoxaban 於 NVAF 療效下降警訊！';
+      else note = '腎功能大於 50 mL/min：多數藥物可用標準劑量（仍須確認 Apixaban ABC 減量條件）。';
+      box.className = 'result-box ' + (crcl < 30 ? 'danger' : (crcl < 50 ? 'warn' : 'ok'));
+      box.innerHTML = `<div class="result-title">CrCl = ${crcl.toFixed(1)} mL/min</div><div>${note}</div>`;
+    }
+
+    function calcFE() {
+      const pna = num('fe_pna'), una = num('fe_una'), pcr = num('fe_pcr'), ucr = num('fe_ucr');
+      const pbun = num('fe_pbun'), ubun = num('fe_ubun');
+      const box = document.getElementById('fe_res');
+      if ([pna, una, pcr, ucr].some(isNaN) || pna <= 0 || ucr <= 0) return;
+      const fena = (una * pcr) / (pna * ucr) * 100;
+      const fenaNote = fena < 1 ? '傾向 Prerenal（留意顯影劑/橫紋肌溶解/GN/HRS 假性 < 1%）' : (fena > 2 ? '傾向 Intrinsic ATN' : '灰區 (1–2%)');
+      let feureaHtml = '';
+      if (!isNaN(pbun) && !isNaN(ubun) && pbun > 0) {
+        const feu = (ubun * pcr) / (pbun * ucr) * 100;
+        const feuNote = feu < 35 ? '傾向 Prerenal (< 35%)' : (feu > 50 ? '傾向 ATN (> 50%)' : '灰區 (35–50%)');
+        feureaHtml = `<div class="kv"><span>FEUrea</span><b>${feu.toFixed(1)}% — ${feuNote}</b></div>`;
+      }
+      box.innerHTML = `
+        <div class="result-title">AKI 排泄分率判讀</div>
+        <div class="kv"><span>FENa</span><b>${fena.toFixed(2)}% — ${fenaNote}</b></div>
+        ${feureaHtml}
+      `;
+    }
+
+    function calcCURB() {
+      const score = [...document.querySelectorAll('.curb')].filter(c => c.checked).length;
+      const box = document.getElementById('curb_res');
+      let rec = '0–1 分：低風險（30 天死亡率 < 3%），通常可門診治療。';
+      let cls = 'ok';
+      if (score === 2) { rec = '2 分：中度風險（死亡率 ~9%），建議收治一般病房住院治療。'; cls = 'warn'; }
+      else if (score >= 3) { rec = '≥ 3 分：高風險（死亡率 15–40%），強烈建議評估入住 ICU！'; cls = 'danger'; }
+      box.className = 'result-box ' + cls;
+      box.innerHTML = `<div class="result-title">CURB-65 = ${score} 分</div><div>${rec}</div>`;
+    }
+
+    function toggleAge(which) {
+      if (which === '75' && document.getElementById('chads_age75').checked) document.getElementById('chads_age65').checked = false;
+      if (which === '65' && document.getElementById('chads_age65').checked) document.getElementById('chads_age75').checked = false;
+    }
+
+    function calcCHADS() {
+      let va = 0;
+      document.querySelectorAll('.chads').forEach(c => { if (c.checked) va += parseInt(c.dataset.pts, 10); });
+      const isFem = document.getElementById('chads_fem').checked;
+      const vasc = va + (isFem ? 1 : 0);
+      const box = document.getElementById('chads_res');
+      let rec = '低風險：一般不建議抗凝血治療。';
+      let cls = 'ok';
+      if (va >= 2) { rec = 'Class I 強烈建議口服抗凝劑 (優先 DOAC，除非中重度 MS 或機械瓣膜)。'; cls = 'danger'; }
+      else if (va === 1) { rec = 'Class IIa 可考慮口服抗凝劑（評估個別出血風險與病人偏好）。'; cls = 'warn'; }
+      box.className = 'result-box ' + cls;
+      box.innerHTML = `
+        <div class="result-title">CHA2DS2-VASc = ${vasc} 分 ｜ ESC 2024 CHA2DS2-VA = ${va} 分</div>
+        <div>${rec}</div>
+      `;
+    }
+
+    function calcCP() {
+      const score = ['cp_alb', 'cp_bil', 'cp_inr', 'cp_asc', 'cp_enc'].reduce((s, id) => s + parseInt(document.getElementById(id).value, 10), 0);
+      const box = document.getElementById('cp_res');
+      let clsName = 'Class A (5–6 分)：代償良好（1 年存活率 ~100%）', cls = 'ok';
+      if (score >= 7 && score <= 9) { clsName = 'Class B (7–9 分)：顯著肝功能受損（1 年存活率 ~80%）'; cls = 'warn'; }
+      else if (score >= 10) { clsName = 'Class C (10–15 分)：嚴重失代償（1 年存活率 ~45%，評估移植與 Pre-emptive TIPS）'; cls = 'danger'; }
+      box.className = 'result-box ' + cls;
+      box.innerHTML = `<div class="result-title">Child-Pugh = ${score} 分</div><div>${clsName}</div>`;
+    }
+
+    function calcMELD() {
+      let cr = num('m_cr'), bil = num('m_bil'), inr = num('m_inr'), na = num('m_na');
+      const hd = document.getElementById('m_hd').checked;
+      const box = document.getElementById('meld_res');
+      if ([cr, bil, inr, na].some(isNaN)) return;
+      if (hd || cr > 4.0) cr = 4.0;
+      cr = Math.max(cr, 1.0);
+      bil = Math.max(bil, 1.0);
+      inr = Math.max(inr, 1.0);
+      const meldRaw = (0.957 * Math.log(cr) + 0.378 * Math.log(bil) + 1.120 * Math.log(inr) + 0.643) * 10;
+      const meldI = Math.round(meldRaw);
+      let meldNa = meldI;
+      if (meldI > 11) {
+        const naC = Math.min(Math.max(na, 125), 137);
+        meldNa = Math.round(meldI + 1.32 * (137 - naC) - (0.033 * meldI * (137 - naC)));
+      }
+      meldNa = Math.min(Math.max(meldNa, 6), 40);
+      let note = meldNa >= 15 ? '⚠️ MELD-Na ≥ 15：建議評估肝臟移植轉介！' : 'MELD-Na < 15：持續內科追蹤與控制肝硬化併發症。';
+      box.className = 'result-box ' + (meldNa >= 20 ? 'danger' : (meldNa >= 15 ? 'warn' : 'ok'));
+      box.innerHTML = `
+        <div class="result-title">MELD-Na = ${meldNa} 分 (原始 MELD = ${Math.min(Math.max(meldI, 6), 40)})</div>
+        <div>${note}</div>
+      `;
+    }
+
+    // Initialize all calculations on load
+    calcABG(); calcNa(); calcCa(); calcOsm(); calcCG(); calcFE(); calcCURB(); calcCHADS(); calcCP(); calcMELD();
+  </script>
+</body>
+</html>
